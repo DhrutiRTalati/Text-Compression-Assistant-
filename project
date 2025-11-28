@@ -1,0 +1,133 @@
+#include <iostream>
+#include <string>
+using namespace std;
+#define MAX 256
+struct Node {
+    char ch;
+    int freq;
+    Node *left, *right;
+};
+Node* nodeArr[2 * MAX];
+int nodeCount = 0;
+void insertNode(Node* n) {
+    nodeArr[nodeCount++] = n;
+}
+void sortNodes() {
+    for (int i = 0; i < nodeCount - 1; i++) {
+        for (int j = 0; j < nodeCount - i - 1; j++) {
+            if (nodeArr[j]->freq > nodeArr[j + 1]->freq) {
+                Node* temp = nodeArr[j];
+                nodeArr[j] = nodeArr[j + 1];
+                nodeArr[j + 1] = temp;
+            }
+        }
+    }
+}
+Node* buildTree(int freq[]) {
+    nodeCount = 0;
+    for (int i = 0; i < MAX; i++) {
+        if (freq[i] > 0) {
+            Node* n = new Node();
+            n->ch = (char)i;
+            n->freq = freq[i];
+            n->left = n->right = NULL;
+            insertNode(n);
+        }
+    }
+    if (nodeCount == 1) {
+        Node* root = new Node();
+        root->freq = nodeArr[0]->freq;
+        root->left = nodeArr[0];
+        root->right = NULL;
+        return root;
+    }
+
+    while (nodeCount > 1) {
+        sortNodes();
+
+        Node* left = nodeArr[0];
+        Node* right = nodeArr[1];
+
+        Node* parent = new Node();
+        parent->ch = '\0';
+        parent->freq = left->freq + right->freq;
+        parent->left = left;
+        parent->right = right;
+        for (int i = 2; i < nodeCount; i++)
+            nodeArr[i - 2] = nodeArr[i];
+
+        nodeCount -= 2;
+        insertNode(parent);
+    }
+
+    return nodeArr[0];
+}
+string codeArr[MAX];
+
+void generateCodes(Node* root, string code) {
+    if (!root) return;
+
+    if (!root->left && !root->right) {
+        codeArr[(unsigned char)root->ch] = code;
+        return;
+    }
+
+    generateCodes(root->left, code + "0");
+    generateCodes(root->right, code + "1");
+}
+string compressText(string text) {
+    string out = "";
+    for (int i = 0; i < text.length(); i++) {
+        out += codeArr[(unsigned char)text[i]];
+    }
+    return out;
+}
+string decompressText(string bits, Node* root) {
+    string out = "";
+    Node* cur = root;
+
+    for (int i = 0; i < bits.length(); i++) {
+        if (bits[i] == '0')
+            cur = cur->left;
+        else
+            cur = cur->right;
+
+        if (!cur->left && !cur->right) {
+            out += cur->ch;
+            cur = root;
+        }
+    }
+
+    return out;
+}
+int main() {
+    string text;
+
+    cout << "Enter text: ";
+    getline(cin, text);
+
+    int freq[MAX] = {0};
+
+    for (int i = 0; i < text.length(); i++)
+        freq[(unsigned char)text[i]]++;
+
+    Node* root = buildTree(freq);
+    generateCodes(root, "");
+
+    cout << "\nGenerated Huffman Codes:\n";
+    for (int i = 0; i < MAX; i++) {
+        if (codeArr[i] != "")
+            cout << "'" << (char)i << "' : " << codeArr[i] << "\n";
+    }
+
+    string compressed = compressText(text);
+    cout << "\nCompressed Bit String:\n" << compressed << "\n";
+
+    string decompressed = decompressText(compressed, root);
+    cout << "\nDecompressed Text:\n" << decompressed << "\n";
+
+    float ratio = (float)text.length() * 8 / compressed.length();
+    cout << "\nCompression Ratio: " << ratio << "x\n";
+
+    return 0;
+}
